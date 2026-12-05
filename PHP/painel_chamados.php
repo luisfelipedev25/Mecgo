@@ -305,8 +305,12 @@ $nomesAvaria = [
                         </div>
 
                         <div style="display:flex;flex-direction:column;gap:6px;">
+                            <?php if ($at['orcamento_status'] === 'aceito' && $at['chamado_status'] === 'concluido'): ?>
+                                <a href="servico_andamento.php?id_chamado=<?= (int) $at['id_chamado'] ?>" class="btn btn-pequeno">⭐ Avaliar cliente</a>
+                            <?php endif; ?>
                             <?php if ($at['orcamento_status'] === 'aceito' && $at['chamado_status'] !== 'concluido'): ?>
-                                <a href="chat.php?id_chamado=<?= (int) $at['id_chamado'] ?>" class="btn btn-pequeno">💬 Chat</a>
+                                <a href="servico_andamento.php?id_chamado=<?= (int) $at['id_chamado'] ?>" class="btn btn-pequeno">🔧 Abrir serviço</a>
+                                <a href="chat.php?id_chamado=<?= (int) $at['id_chamado'] ?>" class="btn btn-contorno btn-pequeno">💬 Chat</a>
 
                                 <?php if ($at['chamado_status'] === 'deslocamento'): ?>
                                     <form action="" method="post">

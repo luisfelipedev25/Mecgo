@@ -1,4 +1,7 @@
 <?php
+// Cookie de sessão separado por perfil (permite testar cliente e prestador no mesmo navegador)
+$mapaSessao = ['CLIENTE' => 'mecgo_cliente', 'PRESTADOR' => 'mecgo_prestador', 'ADMIN' => 'mecgo_admin'];
+session_name($mapaSessao[$_POST['tipo_perfil'] ?? ''] ?? 'mecgo_cliente');
 session_start();
 require_once 'conexao.php';
 

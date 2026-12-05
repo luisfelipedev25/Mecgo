@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#e66927">
+    <title>Serviço em andamento | MecGo</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app branco">
+
+    <input type="radio" name="sv" id="sv1" class="sv-input sv1" checked>
+    <input type="radio" name="sv" id="sv2" class="sv-input sv2">
+    <input type="radio" name="sv" id="sv3" class="sv-input sv3">
+    <input type="radio" name="sv" id="sv4" class="sv-input sv4">
+    <input type="radio" name="sv" id="sv5" class="sv-input sv5">
+
+    <header class="topo-app">
+        <a href="painel_chamados.html" class="voltar">‹ Painel</a>
+        <h1>Serviço em andamento</h1>
+        <span class="direita"></span>
+    </header>
+
+    <main class="content">
+
+        <section class="card" aria-label="Etapas do serviço">
+            <ol class="etp">
+                <li><div class="bola">1</div>Aceito</li>
+                <li><div class="bola">2</div>Em deslocamento</li>
+                <li><div class="bola">3</div>No local</li>
+                <li><div class="bola">4</div>Em atendimento</li>
+                <li><div class="bola">5</div>Concluído</li>
+            </ol>
+        </section>
+
+        <section class="card">
+            <div class="hist-item">
+                <div><small style="color:var(--muted)">Chamado #1042</small><strong style="font-size:1.15rem;color:var(--accent)">Pneu furado</strong></div>
+                <div style="text-align:right"><small style="color:var(--muted)">Valor</small><strong>R$ 120,00</strong></div>
+            </div>
+            <p class="pedido-desc" style="margin:.7rem 0 0">“Pneu dianteiro direito furado, estou no acostamento da Av. Frei Serafim. Tenho estepe, mas não tenho chave de roda.”</p>
+            <ul class="linhas" style="margin-top:.6rem">
+                <li><span>Cliente</span><strong>João Gomes</strong></li>
+                <li><span>Telefone</span><a href="#"><strong>(86) 91234-5678</strong></a></li>
+                <li><span>Veículo</span><strong>Fiat Uno Mille · Prata</strong></li>
+                <li><span>Placa</span><span class="placa mini">ABC-1234</span></li>
+            </ul>
+        </section>
+
+        <p class="sv-aviso">🔒 O pagamento está em custódia e será liberado para você quando o cliente confirmar a conclusão do serviço.</p>
+
+        <div class="sv-bloco sv-b1">
+            <p class="aviso-custodia" style="margin-top:0">🚗 Você saiu da oficina. O cliente vê o seu deslocamento no mapa.</p>
+            <div style="display:grid;gap:.6rem">
+                <a href="navegar.html" class="btn btn-contorno">🧭 Ver rota até o cliente</a>
+                <a href="chat.html" class="btn btn-contorno">💬 Conversar com o cliente</a>
+                <label for="sv2" class="btn sv-btn">Estou a caminho</label>
+            </div>
+        </div>
+
+        <div class="sv-bloco sv-b2">
+            <p class="aviso-custodia" style="margin-top:0">📍 Você está a caminho do cliente.</p>
+            <div style="display:grid;gap:.6rem">
+                <a href="navegar.html" class="btn btn-contorno">🧭 Ver rota até o cliente</a>
+                <a href="chat.html" class="btn btn-contorno">💬 Conversar com o cliente</a>
+                <label for="sv3" class="btn sv-btn">Cheguei ao local</label>
+            </div>
+        </div>
+
+        <div class="sv-bloco sv-b3">
+            <p class="aviso-custodia" style="margin-top:0">🔧 Você chegou. Confirme com o cliente e comece o atendimento.</p>
+            <div style="display:grid;gap:.6rem">
+                <a href="chat.html" class="btn btn-contorno">💬 Conversar com o cliente</a>
+                <label for="sv4" class="btn sv-btn">Iniciar o serviço</label>
+            </div>
+        </div>
+
+        <div class="sv-bloco sv-b4">
+            <p class="aviso-custodia" style="margin-top:0">✅ Atendimento em andamento. Ao terminar, conclua para o cliente confirmar.</p>
+            <div style="display:grid;gap:.6rem">
+                <a href="chat.html" class="btn btn-contorno">💬 Conversar com o cliente</a>
+                <label for="sv5" class="btn sv-btn">Concluir o serviço</label>
+            </div>
+        </div>
+
+        <div class="sv-bloco sv-b5">
+            <section class="card centro-txt">
+                <div style="font-size:3rem">✅</div>
+                <h2 style="margin:.2rem 0">Serviço concluído!</h2>
+                <p class="dica">Aguardando o cliente confirmar para liberar o pagamento.</p>
+                <div style="display:grid;gap:.6rem;margin-top:.8rem">
+                    <a href="avaliar_cliente.html" class="btn">⭐ Avaliar cliente</a>
+                    <a href="painel_chamados.html" class="btn btn-contorno">Voltar ao painel</a>
+                </div>
+            </section>
+        </div>
+
+        <p class="dica centro-txt" style="margin-top:1rem">Simulação: cada botão avança uma etapa. Use “Painel” para recomeçar.</p>
+    </main>
+
+    <nav class="nav-inferior" aria-label="Navegação principal">
+        <a href="painel_chamados.html" class="ativo"><span class="ico">🛠️</span>Chamados</a>
+        <a href="chat.html"><span class="ico">💬</span>Mensagens</a>
+        <a href="ganhos.html"><span class="ico">💰</span>Ganhos</a>
+        <a href="perfil_prestador.html"><span class="ico">👤</span>Perfil</a>
+    </nav>
+</div>
+</body>
+</html>

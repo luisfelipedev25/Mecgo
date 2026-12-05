@@ -28,6 +28,28 @@ if ($idChamado <= 0) {
     $idChamado = (int) $stmtUltimo->fetchColumn();
 }
 
+// Endpoint leve para o polling: devolve só status e nº de mensagens (não recarrega a página)
+if (isset($_GET['json']) && $idChamado > 0) {
+    $q = $pdo->prepare('SELECT status FROM chamado WHERE id_chamado = ? AND id_cliente = ?');
+    $q->execute([$idChamado, $idCliente]);
+    $st = $q->fetchColumn();
+    $q = $pdo->prepare('SELECT COUNT(*) FROM mensagem WHERE id_chamado = ?');
+    $q->execute([$idChamado]);
+    $qo = $pdo->prepare('SELECT COUNT(*) FROM orcamento WHERE id_chamado = ?');
+    $qo->execute([$idChamado]);
+    header('Content-Type: application/json');
+    $qp = $pdo->prepare('SELECT lat_prestador, lng_prestador FROM chamado WHERE id_chamado = ? AND id_cliente = ?');
+    $qp->execute([$idChamado, $idCliente]);
+    $pp = $qp->fetch(PDO::FETCH_ASSOC) ?: [];
+    echo json_encode([
+        'status' => $st,
+        'sig' => $st . '|' . $q->fetchColumn() . '|' . $qo->fetchColumn(),
+        'lat' => isset($pp['lat_prestador']) ? (float) $pp['lat_prestador'] : null,
+        'lng' => isset($pp['lng_prestador']) ? (float) $pp['lng_prestador'] : null,
+    ]);
+    exit;
+}
+
 // Processa ações POST (aceitar/recusar orçamento, enviar mensagem, pagar, avaliar, cancelar)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $idChamado > 0) {
     $acao = $_POST['acao'] ?? '';
@@ -226,6 +248,13 @@ $nomesAvaria = [
 ];
 
 $statusAtual = $chamado['status'] ?? 'aguardando';
+$posMec = [
+    'aguardando'     => ['17px', '5px', '10%'],
+    'orcamento_enviado' => ['17px', '5px', '25%'],
+    'deslocamento'   => ['111px', '54px', '60%'],
+    'em_atendimento' => ['227px', '115px', '90%'],
+    'concluido'      => ['227px', '115px', '100%'],
+][$statusAtual] ?? ['17px', '5px', '10%'];
 $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslocamento', 'em_atendimento'], true);
 ?>
 <!DOCTYPE html>
@@ -236,6 +265,15 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
     <meta name="theme-color" content="#e66927">
     <title>Acompanhar | MecGo</title>
     <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        .nav-inferior { z-index:800 !important; }
+        .mapa-app::before, .mapa-app::after { display:none !important; } /* some o rio/parque desenhados */
+        #mapa-real { position:absolute; inset:0; z-index:0; isolation:isolate; }
+        .mapa-app .folha { z-index:600; }
+        .mapa-app .voltar-flutuante { z-index:650; }
+        .pin-emoji { font-size:26px; line-height:1; text-align:center; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+    </style>
 </head>
 <body>
 <div class="app mapa-tela">
@@ -264,19 +302,8 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
 
         <div class="mapa-app" role="img" aria-label="Mapa ilustrativo mostrando o caminho do mecânico até você">
             <a href="inicio.php" class="voltar-flutuante">‹ Início</a>
-            <div class="sim" aria-label="Chamado">Chamado #<?= (int) $chamado['id_chamado'] ?></div>
 
-            <div class="cena larga">
-                <span class="trajeto feito" style="left:40px;top:60px;width:107px;transform:rotate(27.6deg)"></span>
-                <span class="trajeto <?= in_array($statusAtual, ['deslocamento', 'em_atendimento', 'concluido'], true) ? 'feito' : '' ?>" style="left:134px;top:110px;width:83px;transform:rotate(27.6deg)"></span>
-                <span class="trajeto <?= in_array($statusAtual, ['em_atendimento', 'concluido'], true) ? 'feito' : '' ?>" style="left:208px;top:148px;width:47px;transform:rotate(27.6deg)"></span>
-                <span class="destino-pt" style="left:241px;top:161px"></span>
-                <span class="voce-tag" style="left:215px;top:84px">Você</span>
-                <span class="pino grande mec"><span>🔧</span></span>
-                <span class="chegada est e1" style="left:60px;top:150px">Buscando<br><strong>mecânico</strong></span>
-                <span class="chegada est e2" style="left:60px;top:150px">Chegada em<br><strong><?= htmlspecialchars($orcamentoAceito['tempo_estimado'] ?? '12 min') ?></strong></span>
-                <span class="chegada est e4" style="left:60px;top:150px">Mecânico<br><strong>no local</strong></span>
-            </div>
+            <div id="mapa-real" aria-label="Mapa com a sua localização"></div>
 
             <section class="folha" style="max-height:74%;overflow-y:auto;padding-bottom:5.5rem;">
 
@@ -300,7 +327,8 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
                     <p class="status-grande">💰 Orçamento recebido!</p>
                     <p class="dica" style="margin:0 0 .6rem">Confira a proposta abaixo e aceite para o mecânico iniciar o deslocamento.</p>
                 <?php elseif ($statusAtual === 'deslocamento'): ?>
-                    <p class="status-grande">🚗 Mecânico a caminho · <?= htmlspecialchars($orcamentoAceito['tempo_estimado'] ?? '12 min') ?></p>
+                    <p class="status-grande">🚗 Mecânico a caminho</p>
+                    <p class="dica" id="txt-eta" style="margin:0 0 .4rem;font-weight:700;">Aguardando o GPS do mecânico…</p>
                     <p class="dica" style="margin:0 0 .6rem">Fique com o telefone por perto e em local visível.</p>
                 <?php elseif ($statusAtual === 'em_atendimento'): ?>
                     <p class="status-grande verde">🛠️ Em atendimento no local!</p>
@@ -313,7 +341,7 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
                     <p class="dica" style="margin:0 0 .6rem">Este chamado foi encerrado sem atendimento.</p>
                 <?php endif; ?>
 
-                <div class="prog" role="img" aria-label="Progresso do atendimento"><i></i></div>
+                <div class="prog" role="img" aria-label="Progresso do atendimento"><i style="width:<?= $posMec[2] ?>;<?= $statusAtual === 'concluido' ? 'background:#1e7a3c' : '' ?>"></i></div>
                 <div class="prog-leg"><span>Aberto</span><span>Orçamento</span><span>A caminho</span><span>Concluído</span></div>
 
                 <!-- Resumo do veículo e problema -->
@@ -494,17 +522,89 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
     </nav>
 </div>
 
-<?php if ($chamado && $emAndamento): ?>
+<?php if ($chamado): ?>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-// Atualiza automaticamente a cada 6s para receber orçamentos/mudanças de status do prestador em tempo real,
-// pausando se o usuário estiver digitando no chat.
+(function () {
+    const status = <?= json_encode($statusAtual) ?>;
+    // posição salva no chamado (GPS do cliente na hora do pedido)
+    let cli = [<?= (float) $chamado['latitude'] ?>, <?= (float) $chamado['longitude'] ?>];
+    const mapa = L.map('mapa-real', { zoomControl: false }).setView(cli, 16);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; OpenStreetMap'
+    }).addTo(mapa);
+
+    const icone = (e) => L.divIcon({ className: '', html: '<div class="pin-emoji">' + e + '</div>', iconSize: [30, 30], iconAnchor: [15, 28] });
+    const marcaCliente = L.marker(cli, { icon: icone('📍') }).addTo(mapa).bindTooltip('Você', { permanent: true, direction: 'top', offset: [0, -26] });
+
+    // Tenta usar o GPS atual do aparelho (precisa de HTTPS ou localhost)
+    if (navigator.geolocation && status !== 'concluido' && status !== 'cancelado') {
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            cli = [pos.coords.latitude, pos.coords.longitude];
+            marcaCliente.setLatLng(cli);
+            desenhaMecanico();
+            mapa.setView(cli, 16);
+        }, function () {}, { enableHighAccuracy: true, timeout: 8000 });
+    }
+
+    // Mecânico em tempo real: lê a posição enviada pelo GPS do prestador a cada 3s
+    let marcaMec = null, linha = null, ajustou = false, ultimaRota = 0;
+    function desenhaMecanico() {}   // (mantida por compatibilidade com o GPS do cliente acima)
+    function fmt(m) { return m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m) + ' m'; }
+    function rastrear() {
+        if (!['deslocamento', 'em_atendimento'].includes(status)) return;
+        fetch('acompanhar.php?id_chamado=<?= (int) $idChamado ?>&json=1', { cache: 'no-store' })
+            .then(r => r.json()).then(d => {
+                if (d.lat === null || d.lng === null || (d.lat === 0 && d.lng === 0)) return;
+                const pos = [d.lat, d.lng];
+                if (!marcaMec) {
+                    marcaMec = L.marker(pos, { icon: icone('🔧') }).addTo(mapa).bindTooltip('Mecânico', { permanent: true, direction: 'top', offset: [0, -26] });
+                } else { marcaMec.setLatLng(pos); }
+                if (!ajustou) { mapa.fitBounds([pos, cli], { padding: [70, 70], maxZoom: 17 }); ajustou = true; }
+                const el = document.getElementById('txt-eta');
+                const agora = Date.now();
+                if (agora - ultimaRota > 10000) {
+                    ultimaRota = agora;
+                    fetch('https://router.project-osrm.org/route/v1/driving/' + pos[1] + ',' + pos[0] + ';' + cli[1] + ',' + cli[0] + '?overview=full&geometries=geojson')
+                        .then(r => r.json()).then(r => {
+                            if (!r.routes || !r.routes[0]) return;
+                            const c = r.routes[0].geometry.coordinates.map(x => [x[1], x[0]]);
+                            if (linha) linha.setLatLngs(c); else linha = L.polyline(c, { color: '#1f66ff', weight: 6, opacity: .85 }).addTo(mapa);
+                            if (el) el.textContent = 'Chega em ~' + Math.max(1, Math.round(r.routes[0].duration / 60)) + ' min · ' + fmt(r.routes[0].distance);
+                        }).catch(() => { if (el) el.textContent = 'Distância: ' + fmt(mapa.distance(pos, cli)); });
+                }
+            }).catch(() => {});
+    }
+    rastrear(); setInterval(rastrear, 3000);
+})();
+</script>
+<?php endif; ?>
+<?php if ($chamado): ?>
+<script>
+// Restaura a rolagem do painel depois de um recarregamento
+(function () {
+    const f = document.querySelector('.folha');
+    const y = sessionStorage.getItem('mecgo_scroll');
+    if (f && y !== null) { f.scrollTop = parseInt(y, 10) || 0; sessionStorage.removeItem('mecgo_scroll'); }
+})();
+<?php if ($emAndamento || $statusAtual === 'concluido'): ?>
+// A cada 5s consulta o status; só recarrega quando algo mudou (status, mensagens ou orçamentos)
+let assinatura = <?= json_encode($statusAtual) ?> + '|' + <?= (int) count($mensagens ?? []) ?> + '|' + <?= (int) count($orcamentos ?? []) ?>;
 setInterval(function () {
     const campoChat = document.getElementById('input-chat');
-    if (campoChat && (document.activeElement === campoChat || campoChat.value.trim() !== '')) {
-        return;
-    }
-    window.location.reload();
-}, 6000);
+    if (campoChat && (document.activeElement === campoChat || campoChat.value.trim() !== '')) return;
+    fetch('acompanhar.php?id_chamado=<?= (int) $idChamado ?>&json=1', { cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => {
+            if (d.sig && d.sig !== assinatura) {
+                const f = document.querySelector('.folha');
+                if (f) sessionStorage.setItem('mecgo_scroll', f.scrollTop);
+                window.location.reload();
+            }
+        })
+        .catch(() => {});
+}, 5000);
+<?php endif; ?>
 </script>
 <?php endif; ?>
 </body>

@@ -35,15 +35,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Busca todos os prestadores pendentes
-$stmt = $pdo->query("
+// ---- Filtros (GET) ----
+$busca = trim($_GET['q'] ?? '');
+$fCat  = trim($_GET['categoria'] ?? '');
+$fOrd  = $_GET['ordem'] ?? 'antigos';
+$where = ["u.tipo = 'PRESTADOR'", "u.status = 'pendente'"];
+$params = [];
+if ($busca !== '') {
+    $where[] = '(u.nome LIKE :q OR u.email LIKE :q OR u.telefone LIKE :q OR u.cpf LIKE :q OR p.empresa LIKE :q OR p.cnpj LIKE :q)';
+    $params[':q'] = '%' . $busca . '%';
+}
+if ($fCat !== '') {
+    $where[] = 'p.categorias LIKE :cat';
+    $params[':cat'] = '%' . $fCat . '%';
+}
+$ordens = ['antigos' => 'u.id_usuario ASC', 'recentes' => 'u.id_usuario DESC', 'nome' => 'u.nome ASC', 'raio' => 'p.raio_km DESC'];
+$orderBy = $ordens[$fOrd] ?? $ordens['antigos'];
+$temFiltro = $busca !== '' || $fCat !== '' || $fOrd !== 'antigos';
+
+// Busca os prestadores pendentes (com filtros)
+$stmt = $pdo->prepare("
     SELECT u.id_usuario, u.nome, u.email, u.cpf, u.telefone, u.criado_em,
            p.empresa, p.cnpj, p.categorias, p.raio_km, p.bio, p.foto_perfil
     FROM usuario u
     INNER JOIN prestador p ON p.id_prestador = u.id_usuario
-    WHERE u.tipo = 'PRESTADOR' AND u.status = 'pendente'
-    ORDER BY u.id_usuario ASC
+    WHERE " . implode(' AND ', $where) . "
+    ORDER BY $orderBy
 ");
+$stmt->execute($params);
 $pendentes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Busca fotos do portfólio para cada pendente
@@ -66,6 +85,15 @@ if (count($pendentes) > 0) {
     <meta name="theme-color" content="#e66927">
     <title>Aprovação de Prestadores | MecGo Admin</title>
     <link rel="stylesheet" href="../css/style.css">
+    <style>
+        .filtros { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; background:#fff; border:1px solid #e5e5e5; border-radius:12px; padding:12px; margin:0 0 14px; }
+        .filtros .f { display:flex; flex-direction:column; gap:3px; flex:1 1 150px; min-width:130px; }
+        .filtros .f.busca { flex:2 1 240px; }
+        .filtros label { font-size:.72rem; font-weight:700; color:var(--muted); margin:0; }
+        .filtros input, .filtros select { padding:9px 10px; border:1px solid #ccc; border-radius:8px; font-size:.9rem; width:100%; }
+        .filtros .acoes { display:flex; gap:6px; }
+        .sem-resultado { text-align:center; color:var(--muted); }
+    </style>
 </head>
 <body>
 <div class="app admin sem-nav">
@@ -103,9 +131,33 @@ if (count($pendentes) > 0) {
             </div>
         <?php endif; ?>
 
+        <form method="get" class="filtros" role="search">
+            <div class="f busca">
+                <label for="q">Buscar</label>
+                <input type="search" id="q" name="q" value="<?= htmlspecialchars($busca) ?>" placeholder="Nome, e-mail, telefone, CPF, CNPJ ou empresa">
+            </div>
+            <div class="f">
+                <label for="categoria">Categoria</label>
+                <input type="text" id="categoria" name="categoria" value="<?= htmlspecialchars($fCat) ?>" placeholder="Ex.: pneu, guincho">
+            </div>
+            <div class="f">
+                <label for="ordem">Ordenar por</label>
+                <select id="ordem" name="ordem">
+                    <option value="antigos" <?= $fOrd === 'antigos' ? 'selected' : '' ?>>Mais antigos primeiro</option>
+                    <option value="recentes" <?= $fOrd === 'recentes' ? 'selected' : '' ?>>Mais recentes primeiro</option>
+                    <option value="nome" <?= $fOrd === 'nome' ? 'selected' : '' ?>>Nome (A–Z)</option>
+                    <option value="raio" <?= $fOrd === 'raio' ? 'selected' : '' ?>>Maior raio de atendimento</option>
+                </select>
+            </div>
+            <div class="acoes">
+                <button type="submit" class="btn btn-pequeno">🔎 Filtrar</button>
+                <?php if ($temFiltro): ?><a href="aprovar_prestadores.php" class="btn btn-contorno btn-pequeno">Limpar</a><?php endif; ?>
+            </div>
+        </form>
+
         <?php if (count($pendentes) === 0): ?>
             <article class="card" style="text-align:center;color:var(--muted);margin-top:1rem;">
-                🎉 Nenhum prestador pendente de aprovação no momento!
+                <?= $temFiltro ? 'Nenhum prestador pendente encontrado com esses filtros.' : '🎉 Nenhum prestador pendente de aprovação no momento!' ?>
             </article>
         <?php else: ?>
             <p class="dica" style="margin:0 .25rem 1rem;">
