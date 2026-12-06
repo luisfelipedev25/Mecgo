@@ -131,6 +131,7 @@ $nomesAvaria = [
             <a href="admin_dashboard.php">📊 Dashboard</a>
             <a href="aprovar_prestadores.php">✅ Aprovações</a>
             <a href="admin_usuarios.php">👥 Usuários</a>
+            <a href="admin_historico.php">📜 Histórico</a>
             <a href="admin_financeiro.php">💰 Financeiro</a>
             <a href="admin_disputas.php" class="ativo">⚖️ Disputas</a>
         </nav>

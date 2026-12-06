@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!$lgpd) {
         $erro = 'Você precisa concordar com os termos da LGPD.';
     } elseif (empty($_FILES['portfolio']['name'][0])) {
-        $erro = 'Envie pelo menos 1 foto do seu portfólio.';
+        $erro = 'Envie pelo menos 1 arquivo (foto ou PDF) do seu portfólio.';
     } else {
         try {
             // Verifica se e-mail ou CPF já existem
@@ -71,24 +71,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
-                // Upload das fotos obrigatórias do portfólio
+                // Upload do portfólio obrigatório: fotos (JPG/PNG/WEBP) ou PDF, até 5 MB cada
+                $extPortfolio  = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
+                $mimePermitidos = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+                $limiteBytes   = 5 * 1024 * 1024;
+                $finfo = new finfo(FILEINFO_MIME_TYPE);
                 $caminhosPortfolio = [];
                 $totalArqs = count($_FILES['portfolio']['name']);
                 for ($i = 0; $i < $totalArqs; $i++) {
-                    if ($_FILES['portfolio']['error'][$i] === UPLOAD_ERR_OK) {
-                        $extPort = strtolower(pathinfo($_FILES['portfolio']['name'][$i], PATHINFO_EXTENSION));
-                        if (!in_array($extPort, $extPermitidas, true)) {
-                            throw new RuntimeException('As fotos do portfólio devem ser JPG, PNG ou WEBP.');
-                        }
-                        $nomeArqPort = 'port_' . uniqid('', true) . '.' . $extPort;
-                        if (move_uploaded_file($_FILES['portfolio']['tmp_name'][$i], $dirUpload . $nomeArqPort)) {
-                            $caminhosPortfolio[] = 'uploads/prestadores/' . $nomeArqPort;
-                        }
+                    if ($_FILES['portfolio']['error'][$i] === UPLOAD_ERR_NO_FILE) {
+                        continue;
+                    }
+                    if ($_FILES['portfolio']['error'][$i] !== UPLOAD_ERR_OK) {
+                        throw new RuntimeException('Falha ao enviar "' . $_FILES['portfolio']['name'][$i] . '". Tente novamente (máx. 5 MB por arquivo).');
+                    }
+                    $nomeOrig = $_FILES['portfolio']['name'][$i];
+                    $tmp = $_FILES['portfolio']['tmp_name'][$i];
+                    $extPort = strtolower(pathinfo($nomeOrig, PATHINFO_EXTENSION));
+                    if (!in_array($extPort, $extPortfolio, true) || !in_array($finfo->file($tmp), $mimePermitidos, true)) {
+                        throw new RuntimeException('"' . $nomeOrig . '" não é permitido. Envie JPG, PNG, WEBP ou PDF.');
+                    }
+                    if ($_FILES['portfolio']['size'][$i] > $limiteBytes) {
+                        throw new RuntimeException('"' . $nomeOrig . '" passa de 5 MB.');
+                    }
+                    $nomeArqPort = 'port_' . uniqid('', true) . '.' . $extPort;
+                    if (move_uploaded_file($tmp, $dirUpload . $nomeArqPort)) {
+                        $caminhosPortfolio[] = 'uploads/prestadores/' . $nomeArqPort;
                     }
                 }
 
                 if (count($caminhosPortfolio) === 0) {
-                    throw new RuntimeException('Não foi possível salvar as fotos do portfólio.');
+                    throw new RuntimeException('Não foi possível salvar os arquivos do portfólio.');
                 }
 
                 $pdo->beginTransaction();
@@ -274,7 +287,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
 
                 <!-- 4. Fotos -->
-                <h2 class="secao-form">Fotos</h2>
+                <h2 class="secao-form">Fotos e documentos</h2>
 
                 <div class="campo">
                     <label for="foto">Foto de perfil <span class="opcional">(opcional)</span></label>
@@ -283,8 +296,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <div class="campo">
                     <label for="portfolio">Portfólio</label>
-                    <input type="file" id="portfolio" name="portfolio[]" accept="image/*" multiple required>
-                    <p class="dica">Envie pelo menos 1 foto de um serviço seu (oficina, ferramentas ou trabalho feito).</p>
+                    <input type="file" id="portfolio" name="portfolio[]" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple required>
+                    <p class="dica">Envie pelo menos 1 arquivo: foto (JPG, PNG, WEBP) ou PDF (certificado, currículo, portfólio). Até 5 MB cada.</p>
                 </div>
 
                 <!-- 5. Acesso -->

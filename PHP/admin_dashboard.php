@@ -100,6 +100,7 @@ $wCancelado  = round(($qtdCancelado / $baseChamados) * 100, 1);
             <a href="admin_dashboard.php" class="ativo">📊 Dashboard</a>
             <a href="aprovar_prestadores.php">✅ Aprovações</a>
             <a href="admin_usuarios.php">👥 Usuários</a>
+            <a href="admin_historico.php">📜 Histórico</a>
             <a href="admin_financeiro.php">💰 Financeiro</a>
             <a href="admin_disputas.php">⚖️ Disputas</a>
         </nav>

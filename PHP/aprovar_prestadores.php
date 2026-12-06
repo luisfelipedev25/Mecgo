@@ -107,6 +107,7 @@ if (count($pendentes) > 0) {
             <a href="admin_dashboard.php">📊 Dashboard</a>
             <a href="aprovar_prestadores.php" class="ativo">✅ Aprovações</a>
             <a href="admin_usuarios.php">👥 Usuários</a>
+            <a href="admin_historico.php">📜 Histórico</a>
             <a href="admin_financeiro.php">💰 Financeiro</a>
             <a href="admin_disputas.php">⚖️ Disputas</a>
         </nav>
@@ -188,7 +189,7 @@ if (count($pendentes) > 0) {
                                     <div><strong>CNPJ:</strong> <?= htmlspecialchars($p['cnpj']) ?></div>
                                 <?php endif; ?>
                                 <div><strong>Raio:</strong> Até <?= (int) $p['raio_km'] ?> km</div>
-                                <div><strong>Portfólio:</strong> <span class="ok-txt">✔ <?= count($fotos) ?> foto(s) enviada(s)</span></div>
+                                <div><strong>Portfólio:</strong> <span class="ok-txt">✔ <?= count($fotos) ?> arquivo(s) enviado(s)</span></div>
                             </div>
                         </div>
 
@@ -226,7 +227,7 @@ if (count($pendentes) > 0) {
                 <div class="modal-topo">
                     <div>
                         <h2><?= htmlspecialchars($p['nome']) ?></h2>
-                        <p>Conferência de cadastro e fotos enviadas</p>
+                        <p>Conferência de cadastro e arquivos enviados</p>
                     </div>
                     <a href="#lista" class="fechar" aria-label="Fechar">✕</a>
                 </div>
@@ -243,12 +244,19 @@ if (count($pendentes) > 0) {
                     </p>
                 <?php endif; ?>
 
-                <h3 style="font-size:.95rem;margin:0 0 8px;">Fotos do Portfólio (<?= count($fotos) ?>)</h3>
+                <h3 style="font-size:.95rem;margin:0 0 8px;">Arquivos do Portfólio (<?= count($fotos) ?>)</h3>
                 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:14px;">
                     <?php foreach ($fotos as $caminho): ?>
+                        <?php $ehPdf = strtolower(pathinfo($caminho, PATHINFO_EXTENSION)) === 'pdf'; ?>
                         <a href="../<?= htmlspecialchars($caminho) ?>" target="_blank" rel="noopener">
-                            <img src="../<?= htmlspecialchars($caminho) ?>" alt="Foto do portfólio"
-                                 style="width:100%;height:100px;object-fit:cover;border-radius:8px;border:1px solid #ddd;">
+                            <?php if ($ehPdf): ?>
+                                <div style="height:100px;border-radius:8px;border:1px solid #ddd;background:#fdf1ec;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:.8rem;color:#b3441b;font-weight:700;">
+                                    <span style="font-size:2rem;">📄</span>PDF · abrir
+                                </div>
+                            <?php else: ?>
+                                <img src="../<?= htmlspecialchars($caminho) ?>" alt="Foto do portfólio"
+                                     style="width:100%;height:100px;object-fit:cover;border-radius:8px;border:1px solid #ddd;">
+                            <?php endif; ?>
                         </a>
                     <?php endforeach; ?>
                 </div>

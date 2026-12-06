@@ -110,6 +110,7 @@ $labelsTipo = [
             <a href="admin_dashboard.php">📊 Dashboard</a>
             <a href="aprovar_prestadores.php">✅ Aprovações</a>
             <a href="admin_usuarios.php" class="ativo">👥 Usuários</a>
+            <a href="admin_historico.php">📜 Histórico</a>
             <a href="admin_financeiro.php">💰 Financeiro</a>
             <a href="admin_disputas.php">⚖️ Disputas</a>
         </nav>
@@ -214,6 +215,7 @@ $labelsTipo = [
 
                     <?php if ($idU !== $idAdminLogado): ?>
                         <div class="usr-acoes">
+                            <?php if ($u['tipo'] !== 'ADMIN'): ?><a class="btn btn-contorno" href="admin_historico.php?id_usuario=<?= $idU ?>">📜 Histórico</a><?php endif; ?>
                             <?php if ($statusAtual !== 'ativo'): ?>
                                 <form action="" method="post" style="display:inline;">
                                     <input type="hidden" name="id_usuario" value="<?= $idU ?>">
