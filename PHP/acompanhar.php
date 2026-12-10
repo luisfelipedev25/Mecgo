@@ -1,8 +1,10 @@
 <?php
 require_once 'auth.php';
 require_once 'conexao.php';
+require_once 'regras.php';
 
 exigirLogin('CLIENTE');
+
 $idCliente = (int) $_SESSION['id_usuario'];
 $erro = '';
 $sucesso = '';
@@ -13,9 +15,12 @@ if (isset($_GET['msg'])) {
         'orcamento_recusado' => 'Orçamento recusado.',
         'pago'               => 'Pagamento confirmado e retido com segurança até a conclusão!',
         'avaliado'           => 'Avaliação enviada! Obrigado por usar o MecGo.',
-        'cancelado'          => 'Chamado cancelado.'
+        'cancelado'          => 'Chamado cancelado.',
+        'proposta'           => 'Proposta de valor enviada ao prestador.',
+        'acordo'             => 'Resposta registrada.'
     ];
     $sucesso = $mensagensFlash[$_GET['msg']] ?? '';
+    if ($sucesso !== '' && !empty($_GET['info'])) { $sucesso = mb_substr($_GET['info'], 0, 200); }
 }
 
 // Identifica qual chamado acompanhar (via GET ou o mais recente do cliente)
@@ -34,8 +39,8 @@ if (isset($_GET['json']) && $idChamado > 0) {
     $st = $q->fetchColumn();
     $q = $pdo->prepare('SELECT COUNT(*) FROM mensagem WHERE id_chamado = ?');
     $q->execute([$idChamado]);
-    $qo = $pdo->prepare('SELECT COUNT(*) FROM orcamento WHERE id_chamado = ?');
-    $qo->execute([$idChamado]);
+    $qo = $pdo->prepare('SELECT COUNT(*) + COALESCE((SELECT SUM(id_negociacao) FROM negociacao WHERE id_chamado = ?), 0) FROM orcamento WHERE id_chamado = ?');
+    $qo->execute([$idChamado, $idChamado]);
     header('Content-Type: application/json');
     $qp = $pdo->prepare('SELECT lat_prestador, lng_prestador FROM chamado WHERE id_chamado = ? AND id_cliente = ?');
     $qp->execute([$idChamado, $idCliente]);
@@ -111,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $idChamado > 0) {
             $stmtOrcAceito->execute([$idChamado]);
             $orcAceito = $stmtOrcAceito->fetch(PDO::FETCH_ASSOC);
 
-            if ($orcAceito) {
+            if ($orcAceito && in_array($chamadoAtual['status'], ['deslocamento', 'em_atendimento'], true)) {
                 $valorTotal = (float) $orcAceito['valor'];
                 $taxaMecgo = round($valorTotal * 0.10, 2); // 10% de taxa da plataforma
                 $valorPrestador = round($valorTotal - $taxaMecgo, 2);
@@ -149,13 +154,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $idChamado > 0) {
                 exit;
             }
         } elseif ($acao === 'cancelar_chamado') {
-            if (in_array($chamadoAtual['status'], ['aguardando', 'orcamento_enviado'], true)) {
-                $pdo->prepare("UPDATE chamado SET status = 'cancelado' WHERE id_chamado = ? AND id_cliente = ?")
-                    ->execute([$idChamado, $idCliente]);
-
-                header("Location: acompanhar.php?id_chamado={$idChamado}&msg=cancelado");
+            $motivo = trim(($_POST['motivo'] ?? '') . ' ' . ($_POST['motivo_outro'] ?? ''));
+            [$okCancel, $msgCancel] = executarCancelamentoCliente($pdo, $idChamado, $idCliente, $motivo !== '' ? $motivo : 'Não informado');
+            if ($okCancel) {
+                header("Location: acompanhar.php?id_chamado={$idChamado}&msg=cancelado&info=" . urlencode($msgCancel));
                 exit;
             }
+            $erro = $msgCancel;
+        } elseif ($acao === 'propor_valor') {
+            $valorProp = (float) str_replace(',', '.', $_POST['valor'] ?? '0');
+            [$okN, $msgN] = negociacaoPropor($pdo, (int) ($_POST['id_orcamento'] ?? 0), 'CLIENTE', $idCliente, $valorProp, trim($_POST['mensagem'] ?? ''));
+            if ($okN) { header("Location: acompanhar.php?id_chamado={$idChamado}&msg=proposta"); exit; }
+            $erro = $msgN;
+        } elseif ($acao === 'responder_negociacao') {
+            [$okN, $msgN] = negociacaoResponder($pdo, (int) ($_POST['id_negociacao'] ?? 0), 'CLIENTE', $idCliente, ($_POST['decisao'] ?? '') === 'aceitar' ? 'aceitar' : 'recusar');
+            if ($okN) { header("Location: acompanhar.php?id_chamado={$idChamado}&msg=acordo&info=" . urlencode($msgN)); exit; }
+            $erro = $msgN;
         }
     } catch (PDOException $e) {
         $erro = 'Erro ao processar solicitação: ' . $e->getMessage();
@@ -165,6 +179,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $idChamado > 0) {
 // Carrega dados completos do chamado
 $chamado = null;
 $orcamentos = [];
+$negociacoes = [];
+$calcCancel = null;
 $orcamentoAceito = null;
 $mensagens = [];
 $pagamento = null;
@@ -215,6 +231,11 @@ if ($idChamado > 0) {
                 $totalAvaliacoesPrestador = (int) $resNota['qtd'];
             }
         }
+
+        // Negociações de valor e simulação de cancelamento
+        $negociacoes = negociacoesDoChamado($pdo, $idChamado);
+        $pagTempo = pagamentoComTempo($pdo, $idChamado);
+        $calcCancel = calcularCancelamento($chamado, $pagTempo);
 
         // Mensagens do chat
         $stmtMsgs = $pdo->prepare("
@@ -390,7 +411,51 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
                                     <?php endif; ?>
                                 </div>
 
+                                <?php
+                                $negs = $negociacoes[(int) $o['id_orcamento']] ?? [];
+                                $negPend = null;
+                                foreach ($negs as $ng) { if ($ng['status'] === 'pendente') { $negPend = $ng; } }
+                                $valOrig = (float) ($o['valor_original'] ?? $o['valor']);
+                                ?>
+                                <?php if (!empty($o['valor_original']) && (float) $o['valor_original'] !== (float) $o['valor']): ?>
+                                    <div style="font-size:.8rem;color:var(--muted);">Valor original: <s><?= brl((float) $o['valor_original']) ?></s> · negociado</div>
+                                <?php endif; ?>
+                                <?php if (count($negs) > 0): ?>
+                                    <div style="font-size:.8rem;margin:6px 0;padding:6px 8px;background:#f8f8f8;border-radius:8px;">
+                                        <?php foreach ($negs as $ng): ?>
+                                            <div>
+                                                <?= $ng['autor'] === 'CLIENTE' ? '🧑 Você' : '🔧 Prestador' ?> propôs <strong><?= brl((float) $ng['valor']) ?></strong>
+                                                <?= !empty($ng['mensagem']) ? '— “' . htmlspecialchars($ng['mensagem']) . '”' : '' ?>
+                                                · <em><?= ['pendente' => 'aguardando', 'aceita' => 'aceita', 'recusada' => 'recusada', 'contraposta' => 'contraposta'][$ng['status']] ?></em>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
                                 <?php if ($o['status'] === 'pendente' && $emAndamento): ?>
+                                    <?php if ($negPend && $negPend['autor'] === 'PRESTADOR'): ?>
+                                        <div style="background:#fff3cd;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.85rem;">
+                                            O prestador contrapropôs <strong><?= brl((float) $negPend['valor']) ?></strong>.
+                                            <div style="display:flex;gap:8px;margin-top:6px;">
+                                                <form action="" method="post"><input type="hidden" name="acao" value="responder_negociacao"><input type="hidden" name="id_negociacao" value="<?= (int) $negPend['id_negociacao'] ?>"><input type="hidden" name="decisao" value="aceitar"><button class="btn btn-pequeno">✔ Aceitar valor</button></form>
+                                                <form action="" method="post"><input type="hidden" name="acao" value="responder_negociacao"><input type="hidden" name="id_negociacao" value="<?= (int) $negPend['id_negociacao'] ?>"><input type="hidden" name="decisao" value="recusar"><button class="btn btn-perigo btn-pequeno">Recusar</button></form>
+                                            </div>
+                                        </div>
+                                    <?php elseif ($negPend): ?>
+                                        <p style="font-size:.82rem;color:var(--muted);margin:6px 0;">⏳ Aguardando o prestador responder à sua proposta de <?= brl((float) $negPend['valor']) ?>.</p>
+                                    <?php endif; ?>
+                                    <?php if (count($negs) < NEGOC_MAX_PROPOSTAS && !($negPend && $negPend['autor'] === 'CLIENTE')): ?>
+                                        <details style="margin:6px 0;">
+                                            <summary style="cursor:pointer;font-weight:700;font-size:.85rem;color:var(--accent-dark);">💬 Negociar valor</summary>
+                                            <form action="" method="post" style="margin-top:6px;display:grid;gap:6px;">
+                                                <input type="hidden" name="acao" value="propor_valor">
+                                                <input type="hidden" name="id_orcamento" value="<?= (int) $o['id_orcamento'] ?>">
+                                                <input type="number" name="valor" step="0.01" min="<?= number_format($valOrig * (1 - NEGOC_DESCONTO_MAX), 2, '.', '') ?>" placeholder="Seu valor (R$)" required>
+                                                <input type="text" name="mensagem" maxlength="200" placeholder="Mensagem (opcional)">
+                                                <small style="color:var(--muted)">Mínimo <?= brl($valOrig * (1 - NEGOC_DESCONTO_MAX)) ?> · até <?= NEGOC_MAX_PROPOSTAS ?> propostas por orçamento.</small>
+                                                <button type="submit" class="btn btn-pequeno">Enviar proposta</button>
+                                            </form>
+                                        </details>
+                                    <?php endif; ?>
                                     <div style="display:flex;gap:8px;margin-top:8px;">
                                         <form action="" method="post" style="flex:1;">
                                             <input type="hidden" name="acao" value="aceitar_orcamento">
@@ -501,12 +566,42 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
                     <?php endif; ?>
                 </div>
 
-                <!-- Botão de cancelar (apenas enquanto aguardando ou com orçamento pendente) -->
-                <?php if (in_array($statusAtual, ['aguardando', 'orcamento_enviado'], true)): ?>
-                    <form action="" method="post" style="margin-top:12px;" onsubmit="return confirm('Tem certeza que deseja cancelar este chamado?');">
-                        <input type="hidden" name="acao" value="cancelar_chamado">
-                        <button type="submit" class="btn btn-perigo" style="width:100%;">Cancelar chamado</button>
-                    </form>
+                <!-- Cancelamento com regras e taxa -->
+                <?php if ($calcCancel && $calcCancel['permitido']): ?>
+                    <details style="margin-top:12px;border:1px solid #f1c0c0;border-radius:12px;padding:10px 12px;background:#fff;">
+                        <summary style="cursor:pointer;font-weight:700;color:var(--danger);">Cancelar chamado</summary>
+                        <p style="font-size:.85rem;margin:8px 0;"><?= htmlspecialchars($calcCancel['regra']) ?></p>
+                        <?php if ($calcCancel['pago']): ?>
+                            <div style="background:#f8f8f8;border-radius:10px;padding:8px 10px;font-size:.85rem;">
+                                Taxa de cancelamento: <strong><?= brl($calcCancel['taxa']) ?></strong><br>
+                                Você recebe de volta: <strong><?= brl($calcCancel['estorno']) ?></strong>
+                            </div>
+                        <?php endif; ?>
+                        <form action="" method="post" style="margin-top:8px;display:grid;gap:6px;"
+                              onsubmit="return confirm('Confirmar cancelamento?<?= $calcCancel['taxa'] > 0 ? ' Será cobrada a taxa de ' . brl($calcCancel['taxa']) . '.' : '' ?>');">
+                            <input type="hidden" name="acao" value="cancelar_chamado">
+                            <select name="motivo" required>
+                                <option value="">Motivo do cancelamento…</option>
+                                <option>Consegui resolver sozinho</option>
+                                <option>Outro mecânico chegou antes</option>
+                                <option>Valor combinado não serve mais</option>
+                                <option>Demora do prestador</option>
+                                <option>Pedi por engano</option>
+                                <option>Outro motivo</option>
+                            </select>
+                            <input type="text" name="motivo_outro" maxlength="150" placeholder="Detalhes (opcional)">
+                            <button type="submit" class="btn btn-perigo" style="width:100%;">Confirmar cancelamento</button>
+                        </form>
+                    </details>
+                <?php elseif ($calcCancel && $statusAtual === 'em_atendimento'): ?>
+                    <p style="margin-top:12px;font-size:.82rem;color:var(--muted);">⚠️ <?= htmlspecialchars($calcCancel['regra']) ?></p>
+                <?php endif; ?>
+                <?php if ($statusAtual === 'cancelado'): ?>
+                    <div style="margin-top:12px;background:#f5f5f5;border-radius:12px;padding:10px 12px;font-size:.88rem;">
+                        ❌ Chamado cancelado<?= !empty($chamado['cancelado_em']) ? ' em ' . date('d/m/Y H:i', strtotime($chamado['cancelado_em'])) : '' ?>.
+                        <?php if ((float) ($chamado['taxa_cancelamento'] ?? 0) > 0): ?>Taxa cobrada: <strong><?= brl((float) $chamado['taxa_cancelamento']) ?></strong>.<?php endif; ?>
+                        <?php if ($pagamento && (float) ($pagamento['valor_estornado'] ?? 0) > 0): ?> Estornado: <strong><?= brl((float) $pagamento['valor_estornado']) ?></strong>.<?php endif; ?>
+                    </div>
                 <?php endif; ?>
             </section>
         </div>

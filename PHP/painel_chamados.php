@@ -1,6 +1,7 @@
 <?php
 require_once 'auth.php';
 require_once 'conexao.php';
+require_once 'regras.php';
 
 exigirLogin('PRESTADOR');
 
@@ -11,9 +12,11 @@ $sucesso = '';
 if (isset($_GET['msg'])) {
     $msgs = [
         'orcamento_enviado' => 'Orçamento enviado com sucesso! Aguarde a aprovação do motorista.',
-        'status_atualizado' => 'Status do atendimento atualizado!'
+        'status_atualizado' => 'Status do atendimento atualizado!',
+        'negociacao'        => 'Resposta enviada ao motorista.'
     ];
     $sucesso = $msgs[$_GET['msg']] ?? '';
+    if ($sucesso !== '' && !empty($_GET['info'])) { $sucesso = mb_substr($_GET['info'], 0, 200); }
 }
 
 // Busca perfil e raio do prestador
@@ -81,6 +84,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $erro = 'Erro ao enviar orçamento: ' . $e->getMessage();
             }
         }
+    } elseif ($acao === 'responder_negociacao') {
+        [$okN, $msgN] = negociacaoResponder($pdo, (int) ($_POST['id_negociacao'] ?? 0), 'PRESTADOR', $idPrestador, ($_POST['decisao'] ?? '') === 'aceitar' ? 'aceitar' : 'recusar');
+        if ($okN) { header('Location: painel_chamados.php?msg=negociacao&info=' . urlencode($msgN)); exit; }
+        $erro = $msgN;
+    } elseif ($acao === 'contrapropor') {
+        $valorC = (float) str_replace(',', '.', $_POST['valor'] ?? '0');
+        [$okN, $msgN] = negociacaoPropor($pdo, (int) ($_POST['id_orcamento'] ?? 0), 'PRESTADOR', $idPrestador, $valorC, trim($_POST['mensagem'] ?? ''));
+        if ($okN) { header('Location: painel_chamados.php?msg=negociacao&info=' . urlencode($msgN)); exit; }
+        $erro = $msgN;
     } elseif ($acao === 'avancar_status') {
         $idChamado = (int) ($_POST['id_chamado'] ?? 0);
         $novoStatus = $_POST['novo_status'] ?? '';
@@ -128,17 +140,28 @@ $stmtMeus = $pdo->prepare("
     SELECT c.id_chamado, c.avaria, c.status AS chamado_status, c.criado_em,
            v.marca, v.modelo, v.placa,
            u.nome AS cliente_nome,
-           o.valor, o.tempo_estimado, o.status AS orcamento_status
+           c.taxa_cancelamento, c.cancelado_por,
+           o.id_orcamento, o.valor, o.valor_original, o.tempo_estimado, o.status AS orcamento_status
     FROM orcamento o
     INNER JOIN chamado c ON c.id_chamado = o.id_chamado
     INNER JOIN veiculo v ON v.id_veiculo = c.id_veiculo
     INNER JOIN usuario u ON u.id_usuario = c.id_cliente
     WHERE o.id_prestador = ?
-      AND c.status <> 'cancelado'
+      AND (c.status <> 'cancelado' OR o.status = 'aceito')
     ORDER BY c.id_chamado DESC
 ");
 $stmtMeus->execute([$idPrestador]);
 $meusAtendimentos = $stmtMeus->fetchAll(PDO::FETCH_ASSOC);
+
+// Negociações dos orçamentos deste prestador
+$negPorOrc = [];
+if (count($meusAtendimentos) > 0) {
+    $idsOrc = array_map('intval', array_column($meusAtendimentos, 'id_orcamento'));
+    $ph = implode(',', array_fill(0, count($idsOrc), '?'));
+    $stN = $pdo->prepare("SELECT * FROM negociacao WHERE id_orcamento IN ($ph) ORDER BY id_negociacao ASC");
+    $stN->execute($idsOrc);
+    foreach ($stN->fetchAll(PDO::FETCH_ASSOC) as $n) { $negPorOrc[(int) $n['id_orcamento']][] = $n; }
+}
 
 // 3. Média de notas do prestador
 $stmtNota = $pdo->prepare('SELECT AVG(nota) AS media, COUNT(*) AS qtd FROM avaliacao WHERE id_avaliado = ?');
@@ -284,6 +307,8 @@ $nomesAvaria = [
                                 <?= htmlspecialchars($nomesAvaria[$at['avaria']] ?? ucfirst($at['avaria'])) ?>
                                 <?php if ($at['orcamento_status'] === 'pendente'): ?>
                                     <span class="badge badge-aguardando">Aguardando cliente</span>
+                                <?php elseif ($at['chamado_status'] === 'cancelado'): ?>
+                                    <span class="badge badge-canc">Cancelado pelo cliente</span>
                                 <?php elseif ($at['orcamento_status'] === 'recusado'): ?>
                                     <span class="badge badge-canc">Orçamento recusado</span>
                                 <?php elseif ($at['chamado_status'] === 'deslocamento'): ?>
@@ -302,6 +327,43 @@ $nomesAvaria = [
                                 💰 R$ <?= number_format((float) $at['valor'], 2, ',', '.') ?> ·
                                 Cliente: <?= htmlspecialchars($at['cliente_nome']) ?>
                             </div>
+                            <?php if ($at['chamado_status'] === 'cancelado'): ?>
+                                <div class="chamado-meta" style="color:#b71c1c;">
+                                    ❌ Cancelado.
+                                    <?= (float) $at['taxa_cancelamento'] > 0 ? 'Taxa de cancelamento recebida: <strong>' . brl((float) $at['taxa_cancelamento']) . '</strong> (já descontada a comissão do MecGo no ganho).' : 'Sem taxa de cancelamento.' ?>
+                                </div>
+                            <?php endif; ?>
+                            <?php
+                            $negs = $negPorOrc[(int) $at['id_orcamento']] ?? [];
+                            $negPend = null;
+                            foreach ($negs as $ng) { if ($ng['status'] === 'pendente') { $negPend = $ng; } }
+                            $valOrig = (float) ($at['valor_original'] ?? $at['valor']);
+                            ?>
+                            <?php if (count($negs) > 0): ?>
+                                <div class="chamado-meta" style="background:#f8f8f8;border-radius:8px;padding:6px 8px;margin-top:6px;">
+                                    <?php foreach ($negs as $ng): ?>
+                                        <div><?= $ng['autor'] === 'CLIENTE' ? '🧑 Cliente' : '🔧 Você' ?> propôs <strong><?= brl((float) $ng['valor']) ?></strong>
+                                            <?= !empty($ng['mensagem']) ? '— “' . htmlspecialchars($ng['mensagem']) . '”' : '' ?> · <em><?= $ng['status'] ?></em></div>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                            <?php if ($at['orcamento_status'] === 'pendente' && $negPend && $negPend['autor'] === 'CLIENTE'): ?>
+                                <div style="background:#fff3cd;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:.85rem;">
+                                    💬 O cliente propôs <strong><?= brl((float) $negPend['valor']) ?></strong> (seu orçamento: <?= brl((float) $at['valor']) ?>).
+                                    <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+                                        <form action="" method="post"><input type="hidden" name="acao" value="responder_negociacao"><input type="hidden" name="id_negociacao" value="<?= (int) $negPend['id_negociacao'] ?>"><input type="hidden" name="decisao" value="aceitar"><button class="btn btn-pequeno">✔ Aceitar</button></form>
+                                        <form action="" method="post"><input type="hidden" name="acao" value="responder_negociacao"><input type="hidden" name="id_negociacao" value="<?= (int) $negPend['id_negociacao'] ?>"><input type="hidden" name="decisao" value="recusar"><button class="btn btn-perigo btn-pequeno">Recusar</button></form>
+                                    </div>
+                                    <?php if (count($negs) < NEGOC_MAX_PROPOSTAS): ?>
+                                        <form action="" method="post" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+                                            <input type="hidden" name="acao" value="contrapropor">
+                                            <input type="hidden" name="id_orcamento" value="<?= (int) $at['id_orcamento'] ?>">
+                                            <input type="number" name="valor" step="0.01" min="<?= number_format((float) $negPend['valor'] + 0.01, 2, '.', '') ?>" max="<?= number_format($valOrig, 2, '.', '') ?>" placeholder="Contraproposta (R$)" style="flex:1;min-width:120px;" required>
+                                            <button type="submit" class="btn btn-contorno btn-pequeno">Contrapropor</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endif; ?>
                         </div>
 
                         <div style="display:flex;flex-direction:column;gap:6px;">

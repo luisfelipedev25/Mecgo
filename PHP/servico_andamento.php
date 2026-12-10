@@ -29,6 +29,15 @@ $fluxo = [
     'em_atendimento' => ['proximo' => 'concluido',      'botao' => '✅ Concluir serviço',  'texto' => 'Serviço marcado como concluído pelo mecânico.'],
 ];
 
+// Consulta leve de status (o prestador é avisado se o cliente cancelar)
+if (isset($_GET['json']) && $idChamado > 0) {
+    $q = $pdo->prepare('SELECT status FROM chamado WHERE id_chamado = ? AND id_prestador = ?');
+    $q->execute([$idChamado, $idPrestador]);
+    header('Content-Type: application/json');
+    echo json_encode(['status' => $q->fetchColumn()]);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $idChamado > 0) {
     $acao = $_POST['acao'] ?? '';
 
@@ -160,6 +169,16 @@ $h = fn($v) => htmlspecialchars((string) $v);
                         <span style="<?= $k === $status ? 'font-weight:700;color:#e66927' : '' ?>"><?= $h($nome) ?></span>
                     <?php endforeach; ?>
                 </div>
+
+                <?php if ($status === 'cancelado'): ?>
+                    <div style="background:#fdecea;color:#b71c1c;padding:10px 12px;border-radius:10px;margin:10px 0;font-size:.9rem;">
+                        O cliente cancelou este chamado<?= !empty($chamado['cancelado_em']) ? ' em ' . date('d/m/Y H:i', strtotime($chamado['cancelado_em'])) : '' ?>.
+                        <?php if ((float) ($chamado['taxa_cancelamento'] ?? 0) > 0): ?>
+                            Você recebe a taxa de cancelamento de <strong>R$ <?= number_format((float) $chamado['taxa_cancelamento'], 2, ',', '.') ?></strong> (descontada a comissão do MecGo).
+                        <?php else: ?>Sem taxa de cancelamento.<?php endif; ?>
+                        <?php if (!empty($chamado['motivo_cancelamento'])): ?><br>Motivo: <?= $h($chamado['motivo_cancelamento']) ?><?php endif; ?>
+                    </div>
+                <?php endif; ?>
 
                 <div style="background:#f8f8f8;padding:10px 12px;border-radius:10px;margin:10px 0;font-size:.9rem;">
                     <strong><?= $h($nomesAvaria[$chamado['avaria']] ?? $chamado['avaria']) ?></strong> ·
@@ -297,6 +316,16 @@ $h = fn($v) => htmlspecialchars((string) $v);
         }, 1500);
     });
 })();
+</script>
+<?php endif; ?>
+<?php if ($chamado && in_array($status, ['deslocamento', 'em_atendimento'], true)): ?>
+<script>
+// Se o cliente cancelar (ou o status mudar), recarrega a tela
+setInterval(function () {
+    fetch('servico_andamento.php?id_chamado=<?= (int) $idChamado ?>&json=1', { cache: 'no-store' })
+        .then(r => r.json()).then(d => { if (d.status && d.status !== <?= json_encode($status) ?>) location.reload(); })
+        .catch(() => {});
+}, 5000);
 </script>
 <?php endif; ?>
 </body>
