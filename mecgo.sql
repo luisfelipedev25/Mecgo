@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Tempo de geração: 05/12/2026 às 02:40
+-- Tempo de geração: 11/12/2026 às 00:16
 -- Versão do servidor: 10.4.32-MariaDB
 -- Versão do PHP: 8.2.12
 
@@ -44,8 +44,9 @@ CREATE TABLE `avaliacao` (
 INSERT INTO `avaliacao` (`id_avaliacao`, `id_chamado`, `id_avaliador`, `id_avaliado`, `nota`, `comentario`, `criado_em`) VALUES
 (1, 9, 4, 1, 4, NULL, '0000-00-00 00:00:00'),
 (2, 9, 1, 4, 5, 'top', '0000-00-00 00:00:00'),
-(3, 10, 5, 6, 5, 'legal', '0000-00-00 00:00:00'),
-(4, 12, 5, 6, 4, NULL, '0000-00-00 00:00:00');
+(3, 10, 4, 5, 5, NULL, '0000-00-00 00:00:00'),
+(4, 10, 5, 4, 5, NULL, '0000-00-00 00:00:00'),
+(5, 11, 4, 5, 5, NULL, '0000-00-00 00:00:00');
 
 -- --------------------------------------------------------
 
@@ -66,27 +67,29 @@ CREATE TABLE `chamado` (
   `criado_em` datetime NOT NULL DEFAULT current_timestamp(),
   `lat_prestador` decimal(10,7) DEFAULT NULL,
   `lng_prestador` decimal(10,7) DEFAULT NULL,
-  `pos_atualizada_em` datetime DEFAULT NULL
+  `pos_atualizada_em` datetime DEFAULT NULL,
+  `cancelado_em` datetime DEFAULT NULL,
+  `cancelado_por` enum('CLIENTE','PRESTADOR','SISTEMA') DEFAULT NULL,
+  `motivo_cancelamento` varchar(255) DEFAULT NULL,
+  `taxa_cancelamento` decimal(10,2) NOT NULL DEFAULT 0.00
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Despejando dados para a tabela `chamado`
 --
 
-INSERT INTO `chamado` (`id_chamado`, `id_cliente`, `id_veiculo`, `id_prestador`, `avaria`, `descricao`, `latitude`, `longitude`, `status`, `criado_em`, `lat_prestador`, `lng_prestador`, `pos_atualizada_em`) VALUES
-(1, 1, 2, NULL, 'pneu', 'Pneu furado', -5.0330200, -42.4610300, '', '2026-11-24 19:10:07', NULL, NULL, NULL),
-(2, 1, 2, 4, 'bateria', 'Bateria descarregada', -5.0412000, -42.8034000, 'concluido', '2026-11-27 22:14:45', NULL, NULL, NULL),
-(3, 1, 1, 4, 'guincho', 'Guincho', -5.0412000, -42.8034000, 'concluido', '2026-11-27 22:18:19', NULL, NULL, NULL),
-(4, 1, 2, 4, 'pane', 'Troca de óleo e filtro', -5.0330200, -42.4610300, 'concluido', '2026-11-27 22:39:32', NULL, NULL, NULL),
-(5, 1, 2, 4, 'pane', 'Chaveiro veicular', -5.0412000, -42.8034000, 'concluido', '2026-11-27 22:44:44', NULL, NULL, NULL),
-(6, 1, 2, 4, 'pneu', 'Pneu furado', -5.0412000, -42.8034000, 'concluido', '2026-11-30 19:09:01', NULL, NULL, NULL),
-(7, 1, 2, 4, 'pneu', 'Pneu furado', -5.0412000, -42.8034000, 'concluido', '2026-11-30 19:22:34', NULL, NULL, NULL),
-(8, 1, 2, 4, 'pane', 'Troca de óleo e filtro', -5.0330200, -42.4610300, 'concluido', '2026-11-30 19:50:22', NULL, NULL, NULL),
-(9, 1, 2, 4, 'pneu', 'Trazeiro', -5.0330200, -42.4610300, 'concluido', '2026-11-30 20:00:27', NULL, NULL, NULL),
-(10, 5, 3, 6, 'pneu', 'Pneu furado', -5.0412000, -42.8034000, 'concluido', '2026-12-04 20:34:59', NULL, NULL, NULL),
-(11, 5, 3, NULL, 'pneu', 'Pneu furado', -5.0412000, -42.8034000, 'cancelado', '2026-12-04 20:36:23', NULL, NULL, NULL),
-(12, 5, 3, 6, 'bateria', NULL, -5.0412000, -42.8034000, 'concluido', '2026-12-04 20:52:04', NULL, NULL, NULL),
-(13, 5, 3, NULL, 'pneu', 'Pneu furado', -5.1013100, -42.7624600, 'aguardando', '2026-12-04 21:31:06', NULL, NULL, NULL);
+INSERT INTO `chamado` (`id_chamado`, `id_cliente`, `id_veiculo`, `id_prestador`, `avaria`, `descricao`, `latitude`, `longitude`, `status`, `criado_em`, `lat_prestador`, `lng_prestador`, `pos_atualizada_em`, `cancelado_em`, `cancelado_por`, `motivo_cancelamento`, `taxa_cancelamento`) VALUES
+(1, 1, 2, NULL, 'pneu', 'Pneu furado', -5.0330200, -42.4610300, '', '2026-11-24 19:10:07', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(2, 1, 2, 4, 'bateria', 'Bateria descarregada', -5.0412000, -42.8034000, 'concluido', '2026-11-27 22:14:45', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(3, 1, 1, 4, 'guincho', 'Guincho', -5.0412000, -42.8034000, 'concluido', '2026-11-27 22:18:19', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(4, 1, 2, 4, 'pane', 'Troca de óleo e filtro', -5.0330200, -42.4610300, 'concluido', '2026-11-27 22:39:32', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(5, 1, 2, 4, 'pane', 'Chaveiro veicular', -5.0412000, -42.8034000, 'concluido', '2026-11-27 22:44:44', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(6, 1, 2, 4, 'pneu', 'Pneu furado', -5.0412000, -42.8034000, 'concluido', '2026-11-30 19:09:01', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(7, 1, 2, 4, 'pneu', 'Pneu furado', -5.0412000, -42.8034000, 'concluido', '2026-11-30 19:22:34', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(8, 1, 2, 4, 'pane', 'Troca de óleo e filtro', -5.0330200, -42.4610300, 'concluido', '2026-11-30 19:50:22', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(9, 1, 2, 4, 'pneu', 'Trazeiro', -5.0330200, -42.4610300, 'concluido', '2026-11-30 20:00:27', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(10, 5, 3, 4, 'pneu', NULL, -5.0330200, -42.4610300, 'concluido', '2026-12-04 20:01:50', NULL, NULL, NULL, NULL, NULL, NULL, 0.00),
+(11, 5, 3, 4, 'guincho', NULL, -5.0330200, -42.4610300, 'concluido', '2026-12-04 20:31:28', -5.0330205, -42.4610329, '2026-12-04 20:35:35', NULL, NULL, NULL, 0.00);
 
 -- --------------------------------------------------------
 
@@ -104,8 +107,7 @@ CREATE TABLE `cliente` (
 
 INSERT INTO `cliente` (`id_cliente`) VALUES
 (1),
-(5),
-(7);
+(5);
 
 -- --------------------------------------------------------
 
@@ -178,23 +180,32 @@ INSERT INTO `mensagem` (`id_mensagem`, `id_chamado`, `id_remetente`, `conteudo`,
 (34, 4, NULL, 'Serviço marcado como concluído pelo mecânico.', 'sistema', '2026-11-30 20:02:07'),
 (35, 3, NULL, 'Serviço marcado como concluído pelo mecânico.', 'sistema', '2026-11-30 20:02:09'),
 (36, 2, NULL, 'Serviço marcado como concluído pelo mecânico.', 'sistema', '2026-11-30 20:02:10'),
-(37, 10, NULL, 'LLL serviços enviou um orçamento de R$ 20,00 (chegada em 15 min).', 'sistema', '2026-12-04 20:35:08'),
-(38, 10, NULL, 'Orçamento de R$ 20,00 aceito pelo motorista. Prestador em deslocamento.', 'sistema', '2026-12-04 20:35:13'),
-(39, 10, 5, 'ajuda', 'texto', '2026-12-04 20:35:23'),
-(40, 10, NULL, 'Prestador atualizou o status: Em deslocamento até o local.', 'sistema', '2026-12-04 20:41:20'),
-(41, 10, 6, 'ok', 'texto', '2026-12-04 20:41:25'),
-(42, 10, NULL, 'Prestador atualizou o status: Em deslocamento até o local.', 'sistema', '2026-12-04 20:41:36'),
-(43, 10, NULL, 'Prestador atualizou o status: Serviço concluído.', 'sistema', '2026-12-04 20:41:40'),
-(44, 10, 6, 'feito', 'texto', '2026-12-04 20:41:45'),
-(45, 12, NULL, 'LLL serviços enviou um orçamento de R$ 80,00 (chegada em 15 min).', 'sistema', '2026-12-04 20:52:53'),
-(46, 12, NULL, 'Orçamento de R$ 80,00 aceito pelo motorista. Prestador em deslocamento.', 'sistema', '2026-12-04 20:54:22'),
-(47, 12, 5, 'ajuda', 'texto', '2026-12-04 20:54:30'),
-(48, 12, 5, 'RAPIDO', 'texto', '2026-12-04 20:54:35'),
-(49, 12, 6, 'CALMA', 'texto', '2026-12-04 20:54:54'),
-(50, 12, NULL, 'Prestador atualizou o status: Em deslocamento até o local.', 'sistema', '2026-12-04 20:54:57'),
-(51, 12, NULL, 'Prestador atualizou o status: No local / Em atendimento.', 'sistema', '2026-12-04 20:54:59'),
-(52, 12, NULL, 'Prestador atualizou o status: Serviço concluído.', 'sistema', '2026-12-04 20:55:01'),
-(53, 12, 6, 'GOSTOU?', 'texto', '2026-12-04 20:55:10');
+(37, 10, NULL, 'lucas enviou um orçamento de R$ 25,00 (chegada em 15 min).', 'sistema', '2026-12-04 20:02:07'),
+(38, 10, NULL, 'Orçamento de R$ 25,00 aceito pelo motorista. Prestador em deslocamento.', 'sistema', '2026-12-04 20:02:14'),
+(39, 10, NULL, 'O mecânico chegou ao local e iniciou o atendimento.', 'sistema', '2026-12-04 20:02:39'),
+(40, 10, NULL, 'Serviço marcado como concluído pelo mecânico.', 'sistema', '2026-12-04 20:03:12'),
+(41, 11, NULL, 'lucas enviou um orçamento de R$ 78,00 (chegada em 15 min).', 'sistema', '2026-12-04 20:31:57'),
+(42, 11, NULL, 'Orçamento de R$ 78,00 aceito pelo motorista. Prestador em deslocamento.', 'sistema', '2026-12-04 20:32:01'),
+(43, 11, NULL, 'O mecânico chegou ao local e iniciou o atendimento.', 'sistema', '2026-12-04 20:33:03'),
+(44, 11, NULL, 'Serviço marcado como concluído pelo mecânico.', 'sistema', '2026-12-04 20:35:36');
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `negociacao`
+--
+
+CREATE TABLE `negociacao` (
+  `id_negociacao` int(11) NOT NULL,
+  `id_orcamento` int(11) NOT NULL,
+  `id_chamado` int(11) NOT NULL,
+  `autor` enum('CLIENTE','PRESTADOR') NOT NULL,
+  `id_autor` int(11) NOT NULL,
+  `valor` decimal(10,2) NOT NULL,
+  `mensagem` varchar(255) DEFAULT NULL,
+  `status` enum('pendente','aceita','recusada','contraposta') NOT NULL DEFAULT 'pendente',
+  `criado_em` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
 
@@ -210,24 +221,25 @@ CREATE TABLE `orcamento` (
   `tempo_estimado` varchar(50) DEFAULT NULL,
   `observacao` varchar(300) DEFAULT NULL,
   `status` enum('pendente','aceito','recusado') NOT NULL DEFAULT 'pendente',
-  `criado_em` datetime NOT NULL DEFAULT current_timestamp()
+  `criado_em` datetime NOT NULL DEFAULT current_timestamp(),
+  `valor_original` decimal(10,2) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Despejando dados para a tabela `orcamento`
 --
 
-INSERT INTO `orcamento` (`id_orcamento`, `id_chamado`, `id_prestador`, `valor`, `tempo_estimado`, `observacao`, `status`, `criado_em`) VALUES
-(2, 2, 4, 150.00, '15 min', NULL, 'aceito', '2026-11-27 22:15:03'),
-(3, 3, 4, 77.00, '15 min', NULL, 'aceito', '2026-11-27 22:18:30'),
-(4, 4, 4, 80.00, '15 min', NULL, 'aceito', '2026-11-27 22:39:50'),
-(5, 5, 4, 50.00, '15 min', NULL, 'aceito', '2026-11-27 22:44:55'),
-(6, 6, 4, 70.00, '15 min', 'levo chave', 'aceito', '2026-11-30 19:09:34'),
-(7, 7, 4, 80.00, '15 min', NULL, 'aceito', '2026-11-30 19:28:15'),
-(8, 8, 4, 150.00, '15 min', NULL, 'aceito', '2026-11-30 19:51:12'),
-(9, 9, 4, 30.00, '15 min', 'Levo as chaves', 'aceito', '2026-11-30 20:00:56'),
-(10, 10, 6, 20.00, '15 min', NULL, 'aceito', '2026-12-04 20:35:08'),
-(11, 12, 6, 80.00, '15 min', NULL, 'aceito', '2026-12-04 20:52:53');
+INSERT INTO `orcamento` (`id_orcamento`, `id_chamado`, `id_prestador`, `valor`, `tempo_estimado`, `observacao`, `status`, `criado_em`, `valor_original`) VALUES
+(2, 2, 4, 150.00, '15 min', NULL, 'aceito', '2026-11-27 22:15:03', NULL),
+(3, 3, 4, 77.00, '15 min', NULL, 'aceito', '2026-11-27 22:18:30', NULL),
+(4, 4, 4, 80.00, '15 min', NULL, 'aceito', '2026-11-27 22:39:50', NULL),
+(5, 5, 4, 50.00, '15 min', NULL, 'aceito', '2026-11-27 22:44:55', NULL),
+(6, 6, 4, 70.00, '15 min', 'levo chave', 'aceito', '2026-11-30 19:09:34', NULL),
+(7, 7, 4, 80.00, '15 min', NULL, 'aceito', '2026-11-30 19:28:15', NULL),
+(8, 8, 4, 150.00, '15 min', NULL, 'aceito', '2026-11-30 19:51:12', NULL),
+(9, 9, 4, 30.00, '15 min', 'Levo as chaves', 'aceito', '2026-11-30 20:00:56', NULL),
+(10, 10, 4, 25.00, '15 min', 'levo chave', 'aceito', '2026-12-04 20:02:07', NULL),
+(11, 11, 4, 78.00, '15 min', NULL, 'aceito', '2026-12-04 20:31:57', NULL);
 
 -- --------------------------------------------------------
 
@@ -244,19 +256,20 @@ CREATE TABLE `pagamento` (
   `valor_prestador` decimal(10,2) NOT NULL,
   `metodo` enum('PIX','CARTAO') NOT NULL,
   `status` enum('retido_custodia','liberado','estornado') NOT NULL DEFAULT 'retido_custodia',
-  `pago_em` datetime NOT NULL DEFAULT current_timestamp()
+  `pago_em` datetime NOT NULL DEFAULT current_timestamp(),
+  `valor_estornado` decimal(10,2) NOT NULL DEFAULT 0.00
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Despejando dados para a tabela `pagamento`
 --
 
-INSERT INTO `pagamento` (`id_pagamento`, `id_chamado`, `id_orcamento`, `valor_total`, `taxa_mecgo`, `valor_prestador`, `metodo`, `status`, `pago_em`) VALUES
-(1, 2, 2, 150.00, 15.00, 135.00, 'PIX', 'liberado', '2026-11-27 22:15:37'),
-(2, 6, 6, 70.00, 7.00, 63.00, 'PIX', 'liberado', '2026-11-30 19:10:12'),
-(3, 9, 9, 30.00, 3.00, 27.00, 'CARTAO', 'liberado', '2026-11-30 20:01:27'),
-(4, 10, 10, 20.00, 2.00, 18.00, 'PIX', 'liberado', '2026-12-04 20:35:18'),
-(5, 12, 11, 80.00, 8.00, 72.00, 'PIX', 'retido_custodia', '2026-12-04 20:54:27');
+INSERT INTO `pagamento` (`id_pagamento`, `id_chamado`, `id_orcamento`, `valor_total`, `taxa_mecgo`, `valor_prestador`, `metodo`, `status`, `pago_em`, `valor_estornado`) VALUES
+(1, 2, 2, 150.00, 15.00, 135.00, 'PIX', 'retido_custodia', '2026-11-27 22:15:37', 0.00),
+(2, 6, 6, 70.00, 7.00, 63.00, 'PIX', 'retido_custodia', '2026-11-30 19:10:12', 0.00),
+(3, 9, 9, 30.00, 3.00, 27.00, 'CARTAO', 'retido_custodia', '2026-11-30 20:01:27', 0.00),
+(4, 10, 10, 25.00, 2.50, 22.50, 'PIX', 'retido_custodia', '2026-12-04 20:03:07', 0.00),
+(5, 11, 11, 78.00, 7.80, 70.20, 'PIX', 'retido_custodia', '2026-12-04 20:33:19', 0.00);
 
 -- --------------------------------------------------------
 
@@ -279,8 +292,7 @@ CREATE TABLE `prestador` (
 --
 
 INSERT INTO `prestador` (`id_prestador`, `empresa`, `cnpj`, `categorias`, `raio_km`, `bio`, `foto_perfil`) VALUES
-(4, 'Si mast', NULL, 'pneu,bateria,guincho,mecanica,inspecao', 30, 'topo tudo', 'uploads/prestadores/perfil_6b0a2a0a0f7099.68610541.jpeg'),
-(6, NULL, NULL, 'pneu,bateria', 30, NULL, 'uploads/prestadores/perfil_6b134d70105479.54082043.png');
+(4, 'Si mast', NULL, 'pneu,bateria,guincho,mecanica,inspecao', 30, 'topo tudo', 'uploads/prestadores/perfil_6b0a2a0a0f7099.68610541.jpeg');
 
 -- --------------------------------------------------------
 
@@ -300,8 +312,7 @@ CREATE TABLE `prestador_portfolio` (
 --
 
 INSERT INTO `prestador_portfolio` (`id_foto`, `id_prestador`, `caminho_arquivo`, `enviado_em`) VALUES
-(3, 4, 'uploads/prestadores/port_6b0a2a0a0fe285.94660898.jpg', '2026-11-27 22:10:34'),
-(4, 6, 'uploads/prestadores/port_6b134d7010f080.46160710.png', '2026-12-04 20:32:00');
+(3, 4, 'uploads/prestadores/port_6b0a2a0a0fe285.94660898.jpg', '2026-11-27 22:10:34');
 
 -- --------------------------------------------------------
 
@@ -329,9 +340,7 @@ CREATE TABLE `usuario` (
 INSERT INTO `usuario` (`id_usuario`, `nome`, `email`, `cpf`, `telefone`, `senha`, `tipo`, `status`, `aceite_lgpd_em`, `criado_em`) VALUES
 (1, 'Carlos Cauã', 'mc.caua.carlos@gmail.com', '103.111.133-62', '(86) 99492-0901', '$2y$10$uIMwxa7b48hzkzOXoAc8Guh428pTDhVbUniK4XZYDXulyBxP7mBvG', 'ADMIN', 'ativo', '2026-11-24 19:08:22', '2026-11-24 19:08:22'),
 (4, 'lucas', 'lucas@gmail.com', '111.111.111-62', '(86)99809-2323', '$2y$10$quJVtHymepYsm99Zn6x1IetCDoO6WXz7iLW7pubKqWbPRcBbOf9/G', 'PRESTADOR', 'ativo', '2026-11-27 22:10:34', '2026-11-27 22:10:34'),
-(5, 'Luis', 'l@gmail.com', '00000000000001', '111111111111111', '$2y$10$lV1XNIGCojUDJe/IMSG.HuepfAFr2az29b.ve2Fhv4FlVEpTy4N/i', 'CLIENTE', 'ativo', '2026-12-04 20:29:55', '2026-12-04 20:29:55'),
-(6, 'LLL serviços', 'LLL@gmail.com', '11111111111111', '111111111111111', '$2y$10$OHX0qzDRYJU3Pevhqn3t2uAuSJGKmmHLNv4lv7P/HOneU1eEwmKOq', 'PRESTADOR', 'ativo', '2026-12-04 20:32:00', '2026-12-04 20:32:00'),
-(7, 'adm1', 'adm1@gmail.com', '047.732.743-52', '111111111111111', '$2y$10$03FIEM07h/lo1TohV6sk5.Xp/BKLLtNYJUJAre1tCWMNmdtiRev5W', 'ADMIN', 'ativo', '2026-12-04 20:32:46', '2026-12-04 20:32:46');
+(5, 'carlos', 'carlos@gmail.com', '111.222.333-55', '(86)9949-39876', '$2y$10$wg1oP4vBt/mlXqDeXtuxce6KNslweYJv4xLfHs3sG2n6d0Dx1mlFq', 'CLIENTE', 'ativo', '2026-12-04 19:56:01', '2026-12-04 19:56:01');
 
 -- --------------------------------------------------------
 
@@ -358,7 +367,7 @@ CREATE TABLE `veiculo` (
 INSERT INTO `veiculo` (`id_veiculo`, `id_cliente`, `tipo`, `placa`, `marca`, `modelo`, `ano`, `cor`, `criado_em`) VALUES
 (1, 1, 'Carro', '213FRTY', 'Fiat', 'Strada', 2026, 'Prata', '2026-11-24 19:08:45'),
 (2, 1, 'Moto', '341MKLS', 'Honda', 'Fan 160', 2024, 'Preto', '2026-11-24 19:09:31'),
-(3, 5, 'Carro', 'ABC1D23', 'BMW', 'X5', 2026, 'Branco', '2026-12-04 20:34:51');
+(3, 5, 'Carro', '424MPE', 'Fiat', 'Argo', 2021, 'Vermelho', '2026-12-04 19:57:35');
 
 --
 -- Índices para tabelas despejadas
@@ -402,6 +411,14 @@ ALTER TABLE `mensagem`
   ADD PRIMARY KEY (`id_mensagem`),
   ADD KEY `fk_mensagem_chamado` (`id_chamado`),
   ADD KEY `fk_mensagem_remetente` (`id_remetente`);
+
+--
+-- Índices de tabela `negociacao`
+--
+ALTER TABLE `negociacao`
+  ADD PRIMARY KEY (`id_negociacao`),
+  ADD KEY `id_orcamento` (`id_orcamento`),
+  ADD KEY `id_chamado` (`id_chamado`);
 
 --
 -- Índices de tabela `orcamento`
@@ -455,13 +472,13 @@ ALTER TABLE `veiculo`
 -- AUTO_INCREMENT de tabela `avaliacao`
 --
 ALTER TABLE `avaliacao`
-  MODIFY `id_avaliacao` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id_avaliacao` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT de tabela `chamado`
 --
 ALTER TABLE `chamado`
-  MODIFY `id_chamado` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+  MODIFY `id_chamado` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- AUTO_INCREMENT de tabela `disputa`
@@ -473,7 +490,13 @@ ALTER TABLE `disputa`
 -- AUTO_INCREMENT de tabela `mensagem`
 --
 ALTER TABLE `mensagem`
-  MODIFY `id_mensagem` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=54;
+  MODIFY `id_mensagem` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=45;
+
+--
+-- AUTO_INCREMENT de tabela `negociacao`
+--
+ALTER TABLE `negociacao`
+  MODIFY `id_negociacao` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT de tabela `orcamento`
@@ -491,13 +514,13 @@ ALTER TABLE `pagamento`
 -- AUTO_INCREMENT de tabela `prestador_portfolio`
 --
 ALTER TABLE `prestador_portfolio`
-  MODIFY `id_foto` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id_foto` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de tabela `usuario`
 --
 ALTER TABLE `usuario`
-  MODIFY `id_usuario` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `id_usuario` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT de tabela `veiculo`

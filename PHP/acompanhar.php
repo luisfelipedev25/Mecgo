@@ -2,7 +2,7 @@
 require_once 'auth.php';
 require_once 'conexao.php';
 
-exigirLogin('CLIENTE')
+exigirLogin('CLIENTE');
 $idCliente = (int) $_SESSION['id_usuario'];
 $erro = '';
 $sucesso = '';
