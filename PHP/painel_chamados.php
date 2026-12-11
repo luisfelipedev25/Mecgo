@@ -19,6 +19,16 @@ if (isset($_GET['msg'])) {
     if ($sucesso !== '' && !empty($_GET['info'])) { $sucesso = mb_substr($_GET['info'], 0, 200); }
 }
 
+// MODO FOCO: se o prestador está atendendo um cliente (a caminho ou no local),
+// a tela fica só naquele atendimento até ele concluir. ?lista=1 libera a lista (uso de suporte).
+$stAtivo = $pdo->prepare("SELECT id_chamado FROM chamado WHERE id_prestador = ? AND status IN ('deslocamento', 'em_atendimento') ORDER BY id_chamado ASC LIMIT 1");
+$stAtivo->execute([$idPrestador]);
+$idChamadoAtivo = (int) $stAtivo->fetchColumn();
+if ($idChamadoAtivo > 0 && $_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['lista'])) {
+    header('Location: servico_andamento.php?id_chamado=' . $idChamadoAtivo);
+    exit;
+}
+
 // Busca perfil e raio do prestador
 $stmtPrest = $pdo->prepare('SELECT * FROM prestador WHERE id_prestador = ? LIMIT 1');
 $stmtPrest->execute([$idPrestador]);
@@ -30,6 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $acao = $_POST['acao'] ?? '';
 
     if ($acao === 'enviar_orcamento') {
+        if ($idChamadoAtivo > 0) {
+            header('Location: servico_andamento.php?id_chamado=' . $idChamadoAtivo);
+            exit;
+        }
         $idChamado = (int) ($_POST['id_chamado'] ?? 0);
         $valor = (float) str_replace(',', '.', $_POST['valor'] ?? '0');
         $chegadaMin = (int) ($_POST['chegada'] ?? 15);
@@ -397,8 +411,9 @@ $nomesAvaria = [
         </section>
     </main>
 
-    <nav class="nav-inferior" aria-label="Navegação principal">
+    <nav class="nav-inferior cinco" aria-label="Navegação principal">
         <a href="painel_chamados.php" class="ativo"><span class="ico">🛠️</span>Chamados</a>
+        <a href="servico_andamento.php"><span class="ico">🔧</span>Serviços</a>
         <a href="chat.php"><span class="ico">💬</span>Mensagens</a>
         <a href="ganhos.php"><span class="ico">💰</span>Ganhos</a>
         <a href="perfil_prestador.php"><span class="ico">👤</span>Perfil</a>
