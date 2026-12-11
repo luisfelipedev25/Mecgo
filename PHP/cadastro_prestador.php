@@ -295,7 +295,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
 
                 <div class="campo">
-                    <label for="portfolio">Portfólio</label>
+                    <label for="portfolio">Documentos</label>
                     <input type="file" id="portfolio" name="portfolio[]" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple required>
                     <p class="dica">Envie pelo menos 1 arquivo: foto (JPG, PNG, WEBP) ou PDF (certificado, currículo, portfólio). Até 5 MB cada.</p>
                 </div>
