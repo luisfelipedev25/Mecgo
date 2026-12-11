@@ -291,7 +291,7 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
         .mapa-app::before, .mapa-app::after { display:none !important; } /* some o rio/parque desenhados */
         #mapa-real { position:absolute; inset:0; z-index:0; isolation:isolate; }
         .mapa-app .folha { z-index:600; }
-        .mapa-app .voltar-flutuante { z-index:650; }
+        .mapa-app .voltar-flutuante { position:absolute; z-index:900; font-weight:700; }
         .pin-emoji { font-size:26px; line-height:1; text-align:center; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
     </style>
 </head>
@@ -565,6 +565,9 @@ $emAndamento = in_array($statusAtual, ['aguardando', 'orcamento_enviado', 'deslo
                         </form>
                     <?php endif; ?>
                 </div>
+
+                <!-- Voltar à tela inicial (o atendimento continua sendo acompanhado em Serviços) -->
+                <a href="inicio.php" class="btn btn-contorno" style="margin-top:12px;">🏠 Voltar ao início</a>
 
                 <!-- Cancelamento com regras e taxa -->
                 <?php if ($calcCancel && $calcCancel['permitido']): ?>
